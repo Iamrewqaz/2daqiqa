@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Merriweather:ital,opsz,wght@0,18..144,300..900;1,18..144,300..900&display=swap" rel="stylesheet">
+<title>2 дақиқаи тоҷикӣ</title>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+body {
+  margin:0;
+  background:#fff;
+  color:#000;
+  font-family: "Merriweather", serif;
+ font-weight: 900;
+  font-style: normal;
+  font-variation-settings:
+    "wdth" 100;
+  text-align:center;
+}
+
+/* СЛОВО */
+#word {
+text-transform: uppercase;
+  font-size:120px;
+  margin:40px 0 60px;
+  letter-spacing:2px;
+}
+
+/* ТАЙМЕРЫ */
+.timers {
+  display:flex;
+  justify-content:center;
+  gap:40px;
+}
+
+.timer-box {
+  background:#000;
+  color:#fff;
+  padding:40px 80px;
+  font-size:110px;
+  min-width:420px;
+}
+
+/* КНОПКИ */
+.controls {
+  margin-top:40px;
+}
+
+button {
+  background:#000;
+  color:#fff;
+  border:none;
+  font-size:28px;
+  padding:12px 40px;
+  margin:0 15px;
+  cursor:pointer;
+  text-transform: uppercase;
+}
+
+button:hover {
+  opacity:0.85;
+}
+
+input {
+  margin-top:20px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="word">2 ДАҚИҚАИ ТОҶИКӢ</div>
+
+<div class="timers">
+  <div class="timer-box" id="t1">02:00</div>
+  <div class="timer-box" id="t2">02:00</div>
+</div>
+
+<div class="controls">
+  <input type="file" id="excel" accept=".xlsx" hidden>
+  <button onclick="excel.click()">Загрузить</button>
+  <button id="startPause">Запуск</button>
+  <button id="next">Следующий</button>
+  <button id="skip">Пропуск</button>
+
+</div>
+
+<audio id="tick" src="tick.mp3"></audio>
+<audio id="gong" src="gong.mp3"></audio>
+
+<script>
+let words = [];
+let index = 0;
+
+let active = 1;
+let running = false;
+let interval;
+
+let t1 = 120;
+let t2 = 120;
+
+const t1El = document.getElementById("t1");
+const t2El = document.getElementById("t2");
+const wordEl = document.getElementById("word");
+
+function format(t){
+  return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;
+}
+
+function update(){
+  t1El.textContent = format(t1);
+  t2El.textContent = format(t2);
+}
+
+function tick(){
+  document.getElementById("tick").play();
+
+  if(active === 1 && t1 > 0) t1--;
+  if(active === 2 && t2 > 0) t2--;
+
+  update();
+
+  if(t1 === 0 || t2 === 0){
+    clearInterval(interval);
+    document.getElementById("gong").play();
+    running = false;
+    startPause.textContent = "Плей";
+  }
+}
+
+excel.onchange = e => {
+  const reader = new FileReader();
+  reader.onload = evt => {
+    const wb = XLSX.read(new Uint8Array(evt.target.result), {type:'array'});
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    words = XLSX.utils.sheet_to_json(sheet, {header:1}).flat().filter(Boolean);
+    alert("Слов загружено: " + words.length);
+  };
+  reader.readAsArrayBuffer(e.target.files[0]);
+};
+
+startPause.onclick = () => {
+  if(!running){
+    if(words.length === 0){
+      alert("Загрузи Excel");
+      return;
+    }
+    wordEl.textContent = words[index];
+    interval = setInterval(tick,1000);
+    running = true;
+    startPause.textContent = "Пауза";
+  } else {
+    clearInterval(interval);
+    running = false;
+    startPause.textContent = "Плей";
+  }
+};
+
+next.onclick = () => {
+
+  // если слов нет — ничего не делаем
+  if(words.length === 0) return;
+
+  index++;
+  if(index >= words.length) return;
+
+  wordEl.textContent = words[index];
+  active = active === 1 ? 2 : 1;
+
+  // ЕСЛИ ТАЙМЕР НА ПАУЗЕ — ЗАПУСКАЕМ
+  if(!running){
+    interval = setInterval(tick, 1000);
+    running = true;
+    startPause.textContent = "Пауза";
+  }
+};
+
+
+const skip = document.getElementById("skip");
+let skipTimeout = null;
+
+skip.onclick = () => {
+  if(skipTimeout) return; // защита от спама
+
+  skip.textContent = "⏳ 3...";
+  let count = 3;
+
+  skipTimeout = setInterval(() => {
+    count--;
+    if(count > 0){
+      skip.textContent = `⏳ ${count}...`;
+    } else {
+      clearInterval(skipTimeout);
+      skipTimeout = null;
+      skip.textContent = "Пропуск";
+      next.click();
+    }
+  }, 1000);
+};
+
+
+update();
+document.addEventListener("keydown", function (e) {
+
+  // ПРОБЕЛ — ПАУЗА / ПЛЕЙ
+  if (e.code === "Space") {
+    e.preventDefault(); // чтобы не было прокрутки
+    startPause.click();
+  }
+
+  // ENTER — СЛЕДУЮЩЕЕ СЛОВО
+  if (e.code === "Enter") {
+    e.preventDefault();
+    next.click();
+  }
+
+});
+
+</script>
+
+</body>
+</html>
